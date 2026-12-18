@@ -1,0 +1,49 @@
+{
+ "items": {},
+ "last_result": {
+  "changed_pages": 0,
+  "new_items": 0,
+  "pages_ok": 7,
+  "rss_hits": 0,
+  "rss_ok": 0,
+  "rss_total": 0
+ },
+ "last_run": "2026-12-19T01:34:05+08:00",
+ "pages": {
+  "https://blog.google/products/gemini/": {
+   "changed_at": "",
+   "fp": "c835d5802e10c3b70be3",
+   "name": "Google 官方博客 · Gemini"
+  },
+  "https://chatgpt.com/pricing": {
+   "changed_at": "",
+   "fp": "0e9e27d502a9d7753da7",
+   "name": "ChatGPT 定价页"
+  },
+  "https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus": {
+   "changed_at": "",
+   "fp": "91479c455e08a7638d26",
+   "name": "ChatGPT Plus 帮助页"
+  },
+  "https://one.google.com/about/plans": {
+   "changed_at": "",
+   "fp": "2d601ee6e21b85138ba2",
+   "name": "Google One 套餐页"
+  },
+  "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026": {
+   "changed_at": "",
+   "fp": "977a51e59d1be2897a49",
+   "name": "Google One 条款 · Career Certificates 2026"
+  },
+  "https://openai.com/chatgpt/pricing/": {
+   "changed_at": "",
+   "fp": "0e9e27d502a9d7753da7",
+   "name": "OpenAI 定价页"
+  },
+  "https://openai.com/news/": {
+   "changed_at": "",
+   "fp": "b9497f4608d7b509729f",
+   "name": "OpenAI 新闻"
+  }
+ }
+}
