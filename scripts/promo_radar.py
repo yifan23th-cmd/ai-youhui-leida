@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""AI 官方优惠雷达：每天巡检公开渠道，发现新线索或官方页面变动就发邮件提醒。
+只依赖 Python 标准库，放在 GitHub Actions 上运行。"""
+
+import gzip
+import hashlib
+import html as html_lib
+import json
+import os
+import re
+import smtplib
+import time
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from email.header import Header
+from email.message import EmailMessage
+from email.utils import formataddr
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STATE_PATH = os.path.join(ROOT, "state", "seen.json")
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36")
+BJ = timezone(timedelta(hours=8))
+
+# ============ 想改内容就改这里 ============
+
+# 1) Google News RSS 检索词：(hl, gl, ceid, 关键词)
+RSS_QUERIES = [
+    ("en-US", "US", "US:en", "Google AI Pro free trial"),
+    ("en-US", "US", "US:en", "Google One AI Premium offer"),
+    ("en-US", "US", "US:en", "Gemini Pro free offer"),
+    ("en-US", "US", "US:en", "Google AI Pro student offer"),
+    ("en-US", "US", "US:en", "ChatGPT Plus discount"),
+    ("en-US", "US", "US:en", "ChatGPT Plus free trial"),
+    ("en-US", "US", "US:en", "ChatGPT Go free"),
+    ("en-US", "US", "US:en", "OpenAI ChatGPT offer"),
+    ("zh-CN", "CN", "CN:zh-Hans", "Google AI Pro 免费试用"),
+    ("zh-CN", "CN", "CN:zh-Hans", "ChatGPT Plus 免费 优惠"),
+    ("ja", "JP", "JP:ja", "Google AI Pro 無料 キャンペーン"),
+    ("ja", "JP", "JP:ja", "ChatGPT Plus 無料"),
+    ("ko", "KR", "KR:ko", "Google AI Pro 무료"),
+    ("ko", "KR", "KR:ko", "ChatGPT Plus 무료"),
+    ("en-IN", "IN", "IN:en", "Google AI Pro free offer"),
+    ("en-IN", "IN", "IN:en", "ChatGPT Plus free offer"),
+]
+
+# 2) 官方页面：每次抓正文算指纹，变了就提醒
+WATCH_PAGES = [
+    ("Google One 条款 · Career Certificates 2026", "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026"),
+    ("Google One 套餐页", "https://one.google.com/about/plans"),
+    ("Google 官方博客 · Gemini", "https://blog.google/products/gemini/"),
+    ("ChatGPT 定价页", "https://chatgpt.com/pricing"),
+    ("OpenAI 定价页", "https://openai.com/chatgpt/pricing/"),
+    ("OpenAI 新闻", "https://openai.com/news/"),
+    ("ChatGPT Plus 帮助页", "https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus"),
+]
+
+# 3) 过滤规则：标题必须同时命中「产品词」和「优惠词」
+PRODUCT_RE = re.compile(
+    r"(google\s*ai\s*pro|gemini|google\s*one|chatgpt|openai|gpt-?\d|sora|antigravity)", re.I)
+PROMO_RE = re.compile(
+    r"(free|trial|offer|discount|promo|deal|coupon|student|giveaway|no[- ]cost|"
+    r"免费|试用|优惠|学生|折扣|活动|领取|赠送|"
+    r"無料|キャンペーン|割引|"
+    r"무료|할인|프로모션)", re.I)
+
+# ==========================================
+
+
+def fetch(url, timeout=25):
+    last = ""
+    for _ in range(2):
+        try:
+            req = Request(url, headers={
+                "User-Agent": UA,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8,ja;q=0.7,ko;q=0.6",
+            })
+            with urlopen(req, timeout=timeout) as r:
+                data = r.read()
+                if (r.headers.get("Content-Encoding") or "").lower() == "gzip":
+                    data = gzip.decompress(data)
+                enc = r.headers.get_content_charset() or "utf-8"
+                return data.decode(enc, errors="replace")
+        except Exception as e:
+            last = str(e)
+            time.sleep(1.5)
+    print("[抓取失败]", url, "::", last)
+    return None
+
+
+def parse_rss(xml_text):
+    out = []
+    try:
+        root = ET.fromstring(xml_text)
+    except Exception:
+        return out
+    for it in root.iter("item"):
+        title = (it.findtext("title") or "").strip()
+        link = (it.findtext("link") or "").strip()
+        pub = (it.findtext("pubDate") or "").strip()
+        src = it.find("source")
+        src = (src.text or "").strip() if src is not None else ""
+        if title and link:
+            out.append((html_lib.unescape(title), link, pub, src))
+    return out
+
+
+def page_text(raw_html):
+    t = re.sub(r"(?is)<(script|style|noscript|svg)[^>]*>.*?</\1>", " ", raw_html)
+    t = re.sub(r"(?s)<[^>]+>", " ", t)
+    t = html_lib.unescape(t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8", "ignore")).hexdigest()[:20]
+
+
+def item_key(title):
+    return hashlib.sha1(re.sub(r"\W+", "", title.lower()).encode("utf-8")).hexdigest()[:16]
+
+
+def load_state():
+    try:
+        with open(STATE_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_state(state):
+    os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
+    with open(STATE_PATH, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=1, sort_keys=True)
+
+
+def send_mail(subject, body):
+    host = os.environ.get("SMTP_HOST", "smtp.qq.com")
+    port = int(os.environ.get("SMTP_PORT", "465"))
+    user = os.environ.get("SMTP_USER", "").strip()
+    pwd = os.environ.get("SMTP_PASS", "").strip()
+    to_addr = os.environ.get("MAIL_TO", "").strip() or user
+    if not user or not pwd:
+        print("[跳过发信] 没有配置 SMTP_USER / SMTP_PASS")
+        return False
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr((str(Header("AI优惠雷达", "utf-8")), user))
+    msg["To"] = to_addr
+    msg.set_content(body)
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=40) as s:
+            s.login(user, pwd)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=40) as s:
+            s.starttls()
+            s.login(user, pwd)
+            s.send_message(msg)
+    return True
+
+
+def main():
+    now = datetime.now(BJ)
+    stamp = now.strftime("%Y-%m-%d %H:%M")
+    state = load_state()
+    first_run = "items" not in state
+    seen = state.setdefault("items", {})
+    pages = state.setdefault("pages", {})
+
+    rss_ok = rss_total = rss_hits = 0
+    new_items = []
+    for hl, gl, ceid, q in RSS_QUERIES:
+        url = ("https://news.google.com/rss/search?q=" + quote(q)
+               + "&hl=" + hl + "&gl=" + gl + "&ceid=" + ceid)
+        xml_text = fetch(url)
+        if not xml_text:
+            continue
+        rss_ok += 1
+        for title, link, pub, src in parse_rss(xml_text):
+            rss_total += 1
+            if not (PRODUCT_RE.search(title) and PROMO_RE.search(title)):
+                continue
+            rss_hits += 1
+            k = item_key(title)
+            if k in seen:
+                continue
+            rec = {"title": title, "link": link, "source": src, "pub": pub, "first_seen": stamp}
+            seen[k] = rec
+            if not first_run:
+                new_items.append(rec)
+        time.sleep(0.4)
+
+    pages_ok = 0
+    changed_pages = []
+    for name, url in WATCH_PAGES:
+        raw = fetch(url)
+        if not raw:
+            continue
+        pages_ok += 1
+        fp = digest(page_text(raw))
+        old = pages.get(url)
+        if not old:
+            pages[url] = {"name": name, "fp": fp, "changed_at": ""}
+        elif old.get("fp") != fp:
+            pages[url] = {"name": name, "fp": fp, "changed_at": stamp}
+            changed_pages.append((name, url))
+        time.sleep(0.4)
+
+    if len(seen) > 400:
+        keep = sorted(seen.items(), key=lambda kv: kv[1].get("first_seen", ""))[-400:]
+        state["items"] = seen = dict(keep)
+
+    state["last_run"] = now.strftime("%Y-%m-%dT%H:%M:%S+08:00")
+    state["last_result"] = {
+        "rss_ok": rss_ok, "rss_total": rss_total, "rss_hits": rss_hits,
+        "pages_ok": pages_ok, "new_items": len(new_items),
+        "changed_pages": len(changed_pages),
+    }
+    save_state(state)
+
+    lines = []
+    if first_run:
+        lines.append("（这是第一次运行，只建立基线，不把这些旧线索当成新发现。）")
+        lines.append("")
+    lines.append("■ 新线索：%d 条" % len(new_items))
+    if new_items:
+        for i, it in enumerate(new_items, 1):
+            tag = "Google" if re.search(r"google|gemini|one", it["title"], re.I) else "OpenAI"
+            lines.append("%d. [%s] %s" % (i, tag, it["title"]))
+            lines.append("   来源：%s ｜ 发布：%s ｜ 首次发现：%s" % (
+                it["source"] or "未标注", it["pub"] or "未知", it["first_seen"]))
+            lines.append("   链接：%s" % it["link"])
+            lines.append("   提醒：只是线索，请点开核对是不是官方/官方合作方、是否要绑卡、有无地区限制。")
+    else:
+        lines.append("   （没有。公开渠道今天没有搜到新的官方优惠线索。）")
+    lines.append("")
+    lines.append("■ 官方页面有变动：%d 个" % len(changed_pages))
+    if changed_pages:
+        for name, url in changed_pages:
+            lines.append("- %s → %s" % (name, url))
+        lines.append("  页面内容变了不代表一定出了新活动（可能只是改版/更新文案），请点开看一眼。")
+    else:
+        lines.append("   （%d 个官方页面正文指纹都没变。）" % len(WATCH_PAGES))
+    lines.append("")
+    lines.append("■ 本次检查")
+    lines.append("- 时间：%s（北京时间）" % stamp)
+    lines.append("- RSS 检索词 %d 组，成功 %d 组，抓到条目 %d 条，命中「产品+优惠」%d 条" % (
+        len(RSS_QUERIES), rss_ok, rss_total, rss_hits))
+    lines.append("- 官方页面 %d 个，成功读取 %d 个" % (len(WATCH_PAGES), pages_ok))
+    lines.append("- 覆盖不到的：登录后才看到的定向优惠/邮箱推送、App 内弹窗、私密群消息")
+    body = "\n".join(lines)
+
+    if new_items or changed_pages:
+        head = "新线索 %d 条 / 页面变动 %d 个" % (len(new_items), len(changed_pages))
+    else:
+        head = "今日无新变化"
+    subject = "【AI优惠雷达】%s %s" % (now.strftime("%m-%d"), head)
+    print("Subject:", subject)
+    print(body)
+
+    if os.environ.get("DRY_RUN") == "1":
+        print("[DRY_RUN] 不发信")
+        return
+    try:
+        ok = send_mail(subject, body)
+        print("mail sent:", ok)
+    except Exception as e:
+        print("[发信失败]", repr(e))
+        raise
+
+
+if __name__ == "__main__":
+    main()
