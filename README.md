@@ -6,7 +6,7 @@
 
 ## 它每天检查什么
 
-1. **16 组 Google News 检索词**（中 / 英 / 日 / 韩 / 印地语）——标题里同时出现「产品词（Google AI Pro、Gemini、ChatGPT、OpenAI…）」和「优惠词（free / trial / offer / 免费 / 试用 / 無料 / 무료…）」才算命中；已经见过的条目只记一次，第二天不再重复报。
+1. **16 组 Google News 检索词**（中 / 英 / 日 / 韩 / 印地语）——标题里同时出现「产品词（Google AI Pro、Gemini、ChatGPT、OpenAI…）」和「优惠词（free / trial / offer / 免费 / 试用 / 無料 / 무료…）」才算命中；已经见过的条目只记一次，第二天不再重复报。只把**最近 72 小时内发布**的线索算作新线索，每封邮件最多列出 60 条。Google News 被拦截时自动改用 Bing / Yahoo 新闻的检索接口。
 2. **7 个官方页面**：Google One 的 Career Certificates 条款页、Google One 套餐页、Google 官方博客 Gemini、ChatGPT 定价页、OpenAI 定价页、OpenAI 新闻、ChatGPT Plus 帮助页。每天抓正文算指纹，指纹变了就在邮件里提示，让你点开人工核对。
 
 ## 它做不到什么（提前说清楚）
