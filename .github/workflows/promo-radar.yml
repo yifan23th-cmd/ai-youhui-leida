@@ -1,0 +1,50 @@
+name: AI 官方优惠雷达
+
+on:
+  schedule:
+    # UTC 13:00 = 北京时间 21:00（GitHub 定时任务可能延迟几分钟到十几分钟）
+    - cron: "0 13 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promo-radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 拉取仓库
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 运行巡检并发邮件
+        env:
+          SMTP_HOST: smtp.qq.com
+          SMTP_PORT: "465"
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: python scripts/promo_radar.py
+
+      - name: 把巡检记录写回仓库
+        if: always()
+        run: |
+          git config user.name "promo-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p state
+          git add state
+          if git diff --cached --quiet; then
+            echo "state 没变化，跳过提交"
+          else
+            git commit -m "chore: 巡检记录 $(date -u +%FT%TZ)"
+            git push
+          fi
