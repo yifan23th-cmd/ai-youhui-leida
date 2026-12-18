@@ -27,7 +27,7 @@ BJ = timezone(timedelta(hours=8))
 
 # ============ 想改内容就改这里 ============
 
-# 1) Google News RSS 检索词：(hl, gl, ceid, 关键词)
+# 1) 新闻检索词：(hl, gl, ceid, 关键词)
 RSS_QUERIES = [
     ("en-US", "US", "US:en", "Google AI Pro free trial"),
     ("en-US", "US", "US:en", "Google One AI Premium offer"),
@@ -47,7 +47,15 @@ RSS_QUERIES = [
     ("en-IN", "IN", "IN:en", "ChatGPT Plus free offer"),
 ]
 
-# 2) 官方页面：每次抓正文算指纹，变了就提醒
+# 2) 新闻源（按顺序尝试；哪个能用就一直用它，失败多的自动放弃）
+BING_MKT = {"en-US": "en-US", "zh-CN": "zh-CN", "ja": "ja-JP", "ko": "ko-KR", "en-IN": "en-IN"}
+NEWS_PROVIDERS = [
+    ("google", lambda q, hl, gl, ceid: "https://news.google.com/rss/search?q=" + quote(q) + "&hl=" + hl + "&gl=" + gl + "&ceid=" + ceid),
+    ("bing", lambda q, hl, gl, ceid: "https://www.bing.com/news/search?q=" + quote(q) + "&format=rss&mkt=" + BING_MKT.get(hl, "en-US")),
+    ("yahoo", lambda q, hl, gl, ceid: "https://news.search.yahoo.com/rss?p=" + quote(q)),
+]
+
+# 3) 官方页面：每次抓正文算指纹，变了就提醒
 WATCH_PAGES = [
     ("Google One 条款 · Career Certificates 2026", "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026"),
     ("Google One 套餐页", "https://one.google.com/about/plans"),
@@ -58,7 +66,7 @@ WATCH_PAGES = [
     ("ChatGPT Plus 帮助页", "https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus"),
 ]
 
-# 3) 过滤规则：标题必须同时命中「产品词」和「优惠词」
+# 4) 过滤规则：标题必须同时命中「产品词」和「优惠词」
 PRODUCT_RE = re.compile(
     r"(google\s*ai\s*pro|gemini|google\s*one|chatgpt|openai|gpt-?\d|sora|antigravity)", re.I)
 PROMO_RE = re.compile(
@@ -69,10 +77,12 @@ PROMO_RE = re.compile(
 
 # ==========================================
 
+LAST_ERR = {"url": "", "err": ""}
 
-def fetch(url, timeout=25):
+
+def fetch(url, timeout=20, attempts=2):
     last = ""
-    for _ in range(2):
+    for _ in range(attempts):
         try:
             req = Request(url, headers={
                 "User-Agent": UA,
@@ -86,8 +96,11 @@ def fetch(url, timeout=25):
                 enc = r.headers.get_content_charset() or "utf-8"
                 return data.decode(enc, errors="replace")
         except Exception as e:
-            last = str(e)
-            time.sleep(1.5)
+            last = repr(e)[:160]
+            if attempts > 1:
+                time.sleep(1.5)
+    LAST_ERR["url"] = url
+    LAST_ERR["err"] = last
     print("[抓取失败]", url, "::", last)
     return None
 
@@ -95,7 +108,7 @@ def fetch(url, timeout=25):
 def parse_rss(xml_text):
     out = []
     try:
-        root = ET.fromstring(xml_text)
+        root = ET.fromstring(xml_text.lstrip("\ufeff \r\n\t"))
     except Exception:
         return out
     for it in root.iter("item"):
@@ -172,16 +185,43 @@ def main():
     seen = state.setdefault("items", {})
     pages = state.setdefault("pages", {})
 
-    rss_ok = rss_total = rss_hits = 0
+    provider_ok = {name: 0 for name, _ in NEWS_PROVIDERS}
+    provider_fail = {name: 0 for name, _ in NEWS_PROVIDERS}
+    provider_err = {}
+    active_idx = None
+
+    def fetch_news(hl, gl, ceid, q):
+        nonlocal active_idx
+        order = []
+        if active_idx is not None:
+            order.append(active_idx)
+        order += [i for i in range(len(NEWS_PROVIDERS)) if i != active_idx]
+        for i in order:
+            name, builder = NEWS_PROVIDERS[i]
+            if provider_fail[name] >= 4:
+                continue
+            xml_text = fetch(builder(q, hl, gl, ceid), timeout=15, attempts=1)
+            if not xml_text:
+                provider_fail[name] += 1
+                provider_err[name] = LAST_ERR.get("err", "")
+                continue
+            items = parse_rss(xml_text)
+            if not items:
+                provider_fail[name] += 1
+                provider_err[name] = "返回的不是 RSS（可能被重定向或拦截）"
+                continue
+            provider_ok[name] += 1
+            active_idx = i
+            return items
+        return None
+
+    rss_total = rss_hits = 0
     new_items = []
     for hl, gl, ceid, q in RSS_QUERIES:
-        url = ("https://news.google.com/rss/search?q=" + quote(q)
-               + "&hl=" + hl + "&gl=" + gl + "&ceid=" + ceid)
-        xml_text = fetch(url)
-        if not xml_text:
+        items = fetch_news(hl, gl, ceid, q)
+        if not items:
             continue
-        rss_ok += 1
-        for title, link, pub, src in parse_rss(xml_text):
+        for title, link, pub, src in items:
             rss_total += 1
             if not (PRODUCT_RE.search(title) and PROMO_RE.search(title)):
                 continue
@@ -193,7 +233,9 @@ def main():
             seen[k] = rec
             if not first_run:
                 new_items.append(rec)
-        time.sleep(0.4)
+        time.sleep(0.3)
+
+    rss_ok = sum(provider_ok.values())
 
     pages_ok = 0
     changed_pages = []
@@ -209,7 +251,7 @@ def main():
         elif old.get("fp") != fp:
             pages[url] = {"name": name, "fp": fp, "changed_at": stamp}
             changed_pages.append((name, url))
-        time.sleep(0.4)
+        time.sleep(0.3)
 
     if len(seen) > 400:
         keep = sorted(seen.items(), key=lambda kv: kv[1].get("first_seen", ""))[-400:]
@@ -218,6 +260,8 @@ def main():
     state["last_run"] = now.strftime("%Y-%m-%dT%H:%M:%S+08:00")
     state["last_result"] = {
         "rss_ok": rss_ok, "rss_total": rss_total, "rss_hits": rss_hits,
+        "provider_ok": provider_ok, "provider_fail": provider_fail,
+        "provider_err": provider_err,
         "pages_ok": pages_ok, "new_items": len(new_items),
         "changed_pages": len(changed_pages),
     }
@@ -249,8 +293,11 @@ def main():
     lines.append("")
     lines.append("■ 本次检查")
     lines.append("- 时间：%s（北京时间）" % stamp)
-    lines.append("- RSS 检索词 %d 组，成功 %d 组，抓到条目 %d 条，命中「产品+优惠」%d 条" % (
-        len(RSS_QUERIES), rss_ok, rss_total, rss_hits))
+    lines.append("- 新闻检索词 %d 组，成功 %d 组（google %d / bing %d / yahoo %d），抓到条目 %d 条，命中「产品+优惠」%d 条" % (
+        len(RSS_QUERIES), rss_ok, provider_ok.get("google", 0), provider_ok.get("bing", 0),
+        provider_ok.get("yahoo", 0), rss_total, rss_hits))
+    if rss_ok == 0:
+        lines.append("  ⚠ 三路新闻源今天都没抓到，可能都被网络拦了；详情见 run 日志里的 [抓取失败] 行。")
     lines.append("- 官方页面 %d 个，成功读取 %d 个" % (len(WATCH_PAGES), pages_ok))
     lines.append("- 覆盖不到的：登录后才看到的定向优惠/邮箱推送、App 内弹窗、私密群消息")
     body = "\n".join(lines)
