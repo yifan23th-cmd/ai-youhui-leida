@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.header import Header
 from email.message import EmailMessage
-from email.utils import formataddr
+from email.utils import formataddr, parsedate_to_datetime
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -137,6 +137,19 @@ def item_key(title):
     return hashlib.sha1(re.sub(r"\W+", "", title.lower()).encode("utf-8")).hexdigest()[:16]
 
 
+def is_recent(pub, hours=72):
+    """发布时间在最近 N 小时内才当成新鲜线索；时间解析不出来就当新鲜。"""
+    if not pub:
+        return True
+    try:
+        dt = parsedate_to_datetime(pub)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt >= datetime.now(timezone.utc) - timedelta(hours=hours)
+    except Exception:
+        return True
+
+
 def load_state():
     try:
         with open(STATE_PATH, encoding="utf-8") as f:
@@ -230,8 +243,8 @@ def main():
             if k in seen:
                 continue
             rec = {"title": title, "link": link, "source": src, "pub": pub, "first_seen": stamp}
-            seen[k] = rec
-            if not first_run:
+            seen[k] = now.strftime("%Y-%m-%d")
+            if not first_run and is_recent(pub):
                 new_items.append(rec)
         time.sleep(0.3)
 
@@ -253,9 +266,12 @@ def main():
             changed_pages.append((name, url))
         time.sleep(0.3)
 
-    if len(seen) > 400:
-        keep = sorted(seen.items(), key=lambda kv: kv[1].get("first_seen", ""))[-400:]
-        state["items"] = seen = dict(keep)
+    cut_day = (now - timedelta(days=110)).strftime("%Y-%m-%d")
+    state["items"] = seen = {
+        k: (v if isinstance(v, str) else str(v.get("first_seen", ""))[:10])
+        for k, v in seen.items()
+    }
+    state["items"] = seen = {k: v for k, v in seen.items() if v >= cut_day}
 
     state["last_run"] = now.strftime("%Y-%m-%dT%H:%M:%S+08:00")
     state["last_result"] = {
@@ -273,13 +289,15 @@ def main():
         lines.append("")
     lines.append("■ 新线索：%d 条" % len(new_items))
     if new_items:
-        for i, it in enumerate(new_items, 1):
+        for i, it in enumerate(new_items[:60], 1):
             tag = "Google" if re.search(r"google|gemini|one", it["title"], re.I) else "OpenAI"
             lines.append("%d. [%s] %s" % (i, tag, it["title"]))
             lines.append("   来源：%s ｜ 发布：%s ｜ 首次发现：%s" % (
                 it["source"] or "未标注", it["pub"] or "未知", it["first_seen"]))
             lines.append("   链接：%s" % it["link"])
             lines.append("   提醒：只是线索，请点开核对是不是官方/官方合作方、是否要绑卡、有无地区限制。")
+        if len(new_items) > 60:
+            lines.append("   …还有 %d 条没列出（邮件只列前 60 条）。" % (len(new_items) - 60))
     else:
         lines.append("   （没有。公开渠道今天没有搜到新的官方优惠线索。）")
     lines.append("")
