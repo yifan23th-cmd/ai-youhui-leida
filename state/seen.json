@@ -61,6 +61,7 @@
   "1f9275bc9ecb7f16": "2026-12-19",
   "1fc22e205f201646": "2026-12-19",
   "1fc79dc8c683a0cf": "2026-12-19",
+  "2018587e199a60d7": "2026-12-19",
   "20d2d3930995ed30": "2026-12-19",
   "21b376cb5b31f790": "2026-12-19",
   "220879d1e9ba4eda": "2026-12-19",
@@ -195,6 +196,7 @@
   "6c87f7c8705fa00f": "2026-12-19",
   "6cb92264bcdedc29": "2026-12-19",
   "6d0e06d5887f1014": "2026-12-19",
+  "6f386c64a1be53a5": "2026-12-19",
   "6f85aaf8a6377c5c": "2026-12-19",
   "70adce8a38deb7e0": "2026-12-19",
   "7129eba2e96fd441": "2026-12-19",
@@ -208,6 +210,7 @@
   "770af5054ecf1572": "2026-12-19",
   "79829f69ab847728": "2026-12-19",
   "79fe785fc9fc05f7": "2026-12-19",
+  "7cae354f128a8109": "2026-12-19",
   "7cfb529e1366c1f1": "2026-12-19",
   "7de3f3588bead15d": "2026-12-19",
   "7e053fbec495107f": "2026-12-19",
@@ -334,6 +337,7 @@
   "b4bfe6fdfab24766": "2026-12-19",
   "b4d672d2b77f4579": "2026-12-19",
   "b4f675140f699e26": "2026-12-19",
+  "b57f81f50d509e98": "2026-12-19",
   "b5b3e02c5692a0f7": "2026-12-19",
   "b5fb9cb927a1702b": "2026-12-19",
   "b6290cf20c5ae96d": "2026-12-19",
@@ -486,9 +490,9 @@
   "ff8f4d02c1803429": "2026-12-19"
  },
  "last_result": {
-  "changed_pages": 6,
-  "new_items": 8,
-  "pages_ok": 7,
+  "changed_pages": 0,
+  "new_items": 0,
+  "pages_ok": 6,
   "provider_err": {},
   "provider_fail": {
    "bing": 0,
@@ -502,41 +506,42 @@
   },
   "rss_hits": 609,
   "rss_ok": 16,
-  "rss_total": 1414
+  "rss_total": 1413
  },
- "last_run": "2026-12-19T21:34:29+08:00",
+ "last_run": "2026-12-19T23:57:08+08:00",
  "pages": {
   "https://blog.google/products/gemini/": {
+   "algo": 2,
    "changed_at": "",
    "fp": "c835d5802e10c3b70be3",
    "name": "Google 官方博客 · Gemini"
   },
   "https://chatgpt.com/pricing": {
+   "algo": 2,
    "changed_at": "2026-12-19 21:34",
    "fp": "c2b7bef204376ac49847",
    "name": "ChatGPT 定价页"
   },
   "https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus": {
+   "algo": 2,
    "changed_at": "2026-12-19 21:34",
-   "fp": "ef046feecfe1a3cf9e1f",
+   "fp": "674be771a05f1fb1408f",
    "name": "ChatGPT Plus 帮助页"
   },
   "https://one.google.com/about/plans": {
+   "algo": 2,
    "changed_at": "2026-12-19 21:34",
    "fp": "3457e6798cd92f6c95d0",
    "name": "Google One 套餐页"
   },
   "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026": {
+   "algo": 2,
    "changed_at": "2026-12-19 21:34",
    "fp": "977a51e59d1be2897a49",
    "name": "Google One 条款 · Career Certificates 2026"
   },
-  "https://openai.com/chatgpt/pricing/": {
-   "changed_at": "2026-12-19 21:34",
-   "fp": "c2b7bef204376ac49847",
-   "name": "OpenAI 定价页"
-  },
   "https://openai.com/news/": {
+   "algo": 2,
    "changed_at": "2026-12-19 21:34",
    "fp": "8255cccf5eaff8b917c5",
    "name": "OpenAI 新闻"
