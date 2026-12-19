@@ -56,12 +56,13 @@ NEWS_PROVIDERS = [
 ]
 
 # 3) 官方页面：每次抓正文算指纹，变了就提醒
+#    注意：openai.com/chatgpt/pricing/ 会 301 跳到 chatgpt.com/pricing，是同一个页面，
+#    所以只留「ChatGPT 定价页」这一个地址，别重复监控（否则一处变化会报成两处）。
 WATCH_PAGES = [
     ("Google One 条款 · Career Certificates 2026", "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026"),
     ("Google One 套餐页", "https://one.google.com/about/plans"),
     ("Google 官方博客 · Gemini", "https://blog.google/products/gemini/"),
     ("ChatGPT 定价页", "https://chatgpt.com/pricing"),
-    ("OpenAI 定价页", "https://openai.com/chatgpt/pricing/"),
     ("OpenAI 新闻", "https://openai.com/news/"),
     ("ChatGPT Plus 帮助页", "https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus"),
 ]
@@ -129,7 +130,21 @@ def page_text(raw_html):
     return re.sub(r"\s+", " ", t).strip()
 
 
+# 指纹算法版本：2 = 算指纹前忽略「2 days ago」这类相对时间（第 1 版没忽略，帮助页会天天误报）
+FP_ALGO = 2
+REL_TIME_RE = re.compile(
+    r"\b(?:an?|one|\d+)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)\s+ago\b"
+    r"|\bin\s+(?:an?|one|\d+)\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)\b"
+    r"|\d+\s*(?:秒|分钟|小时|天|周|个月|年)前"
+    r"|\d+\s*(?:秒|分|時間|日|週間|か月|ヶ月|年)前"
+    r"|\d+\s*(?:초|분|시간|일|주|개월|년)\s*전",
+    re.I)
+
+
 def digest(text):
+    # 相对时间每天都在变（例如帮助页的 "Updated: 2 days ago" 明天就成 "3 days ago"），
+    # 算指纹前先统一抹掉，免得官方页面明明没改却天天报“有变动”。
+    text = REL_TIME_RE.sub("<reltime>", text)
     return hashlib.sha256(text.encode("utf-8", "ignore")).hexdigest()[:20]
 
 
@@ -260,11 +275,19 @@ def main():
         fp = digest(page_text(raw))
         old = pages.get(url)
         if not old:
-            pages[url] = {"name": name, "fp": fp, "changed_at": ""}
+            pages[url] = {"name": name, "fp": fp, "algo": FP_ALGO, "changed_at": ""}
+        elif old.get("algo") != FP_ALGO:
+            # 指纹规则刚升级（老记录没有 algo 字段）：旧指纹是上一版规则算的，没法直接比，
+            # 这里只按新规则把当前指纹重存一遍，不报“页面有变动”。
+            old.update({"name": name, "fp": fp, "algo": FP_ALGO})
         elif old.get("fp") != fp:
-            pages[url] = {"name": name, "fp": fp, "changed_at": stamp}
+            pages[url] = {"name": name, "fp": fp, "algo": FP_ALGO, "changed_at": stamp}
             changed_pages.append((name, url))
         time.sleep(0.3)
+
+    # 只保留还在监控的页面（顺手清掉已删除的旧 URL，比如重复的 OpenAI 定价页）
+    watched_urls = set(u for _, u in WATCH_PAGES)
+    state["pages"] = pages = {u: v for u, v in pages.items() if u in watched_urls}
 
     cut_day = (now - timedelta(days=110)).strftime("%Y-%m-%d")
     state["items"] = seen = {
