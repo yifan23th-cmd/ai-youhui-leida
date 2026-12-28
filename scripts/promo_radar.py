@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""AI 官方优惠雷达：每天巡检公开渠道，发现新线索或官方页面变动就发邮件提醒。
+"""AI 官方优惠雷达：每天巡检公开渠道，把发现的新线索/官方页面变动先攒起来，
+每 3 天汇总成一封邮件提醒（不是每天发信）。
 只依赖 Python 标准库，放在 GitHub Actions 上运行。"""
 
 import gzip
@@ -75,6 +76,10 @@ PROMO_RE = re.compile(
     r"免费|试用|优惠|学生|折扣|活动|领取|赠送|"
     r"無料|キャンペーン|割引|"
     r"무료|할인|프로모션)", re.I)
+
+# 5) 汇总发信间隔：每天巡检采集，满 N 天汇总发一封邮件
+SUMMARY_EVERY_DAYS = 3
+MAX_PENDING_ITEMS = 300
 
 # ==========================================
 
@@ -212,6 +217,9 @@ def main():
     first_run = "items" not in state
     seen = state.setdefault("items", {})
     pages = state.setdefault("pages", {})
+    pending = state.setdefault("pending", {})
+    pending.setdefault("items", [])
+    pending.setdefault("pages", [])
 
     provider_ok = {name: 0 for name, _ in NEWS_PROVIDERS}
     provider_fail = {name: 0 for name, _ in NEWS_PROVIDERS}
@@ -282,7 +290,7 @@ def main():
             old.update({"name": name, "fp": fp, "algo": FP_ALGO})
         elif old.get("fp") != fp:
             pages[url] = {"name": name, "fp": fp, "algo": FP_ALGO, "changed_at": stamp}
-            changed_pages.append((name, url))
+            changed_pages.append((name, url, stamp))
         time.sleep(0.3)
 
     # 只保留还在监控的页面（顺手清掉已删除的旧 URL，比如重复的 OpenAI 定价页）
@@ -296,6 +304,15 @@ def main():
     }
     state["items"] = seen = {k: v for k, v in seen.items() if v >= cut_day}
 
+    # ---- 把本次巡检发现累加到「待汇总」里，等汇总日一起发 ----
+    if not first_run:
+        pending["items"].extend(new_items)
+        pending["items"] = pending["items"][-MAX_PENDING_ITEMS:]
+        changed_by_url = {p.get("url"): p for p in pending["pages"] if isinstance(p, dict)}
+        for name, url, ch_at in changed_pages:
+            changed_by_url[url] = {"name": name, "url": url, "changed_at": ch_at}
+        pending["pages"] = list(changed_by_url.values())
+
     state["last_run"] = now.strftime("%Y-%m-%dT%H:%M:%S+08:00")
     state["last_result"] = {
         "rss_ok": rss_ok, "rss_total": rss_total, "rss_hits": rss_hits,
@@ -303,56 +320,95 @@ def main():
         "provider_err": provider_err,
         "pages_ok": pages_ok, "new_items": len(new_items),
         "changed_pages": len(changed_pages),
+        "pending_items": len(pending["items"]), "pending_pages": len(pending["pages"]),
     }
-    save_state(state)
+    state["pending"] = pending
+
+    # ---- 判断今天要不要发汇总邮件（每 SUMMARY_EVERY_DAYS 天一封）----
+    force = os.environ.get("FORCE_EMAIL", "").strip().lower() in ("1", "true", "yes")
+    last_email_raw = state.get("last_email_at", "")
+    last_email_dt = None
+    if last_email_raw:
+        try:
+            last_email_dt = datetime.fromisoformat(last_email_raw)
+            if last_email_dt.tzinfo is None:
+                last_email_dt = last_email_dt.replace(tzinfo=BJ)
+        except Exception:
+            last_email_dt = None
+
+    if first_run or last_email_dt is None:
+        # 首次运行 / 首次升级到「每 3 天汇总」：只建基线并开始计时，这一轮不发信
+        state["last_email_at"] = now.strftime("%Y-%m-%dT%H:%M:%S+08:00")
+        save_state(state)
+        print("[建立基线] 本次发现已记入待汇总（线索 %d 条 / 页面 %d 个）；%d 天后发第一封汇总邮件。"
+              % (len(pending["items"]), len(pending["pages"]), SUMMARY_EVERY_DAYS))
+        return
+
+    days_since = (now.date() - last_email_dt.date()).days
+    due = force or days_since >= SUMMARY_EVERY_DAYS
+    if not due:
+        save_state(state)
+        print("[跳过发信] 距上次汇总（%s）只有 %d 天，满 %d 天才发；本次发现（线索 %d 条 / 页面 %d 个）已记入待汇总，累计待发：线索 %d 条 / 页面 %d 个。"
+              % (last_email_dt.strftime("%Y-%m-%d"), days_since, SUMMARY_EVERY_DAYS,
+                 len(new_items), len(changed_pages), len(pending["items"]), len(pending["pages"])))
+        return
+
+    p_items = pending["items"]
+    p_pages = pending["pages"]
+
+    # 三路新闻源和页面全部抓取失败、且没有攒到东西：这次先不发，等明天重试
+    if rss_ok == 0 and pages_ok == 0 and not p_items and not p_pages:
+        save_state(state)
+        print("[推迟发信] 本次所有新闻源和官方页面都没抓到，可能被网络拦截；不发空汇总，明天重试。")
+        return
+
+    start_day = last_email_dt.strftime("%Y-%m-%d")
+    end_day = now.strftime("%Y-%m-%d")
 
     lines = []
-    if first_run:
-        lines.append("（这是第一次运行，只建立基线，不把这些旧线索当成新发现。）")
-        lines.append("")
-    lines.append("■ 新线索：%d 条" % len(new_items))
-    if new_items:
-        for i, it in enumerate(new_items[:60], 1):
-            tag = "Google" if re.search(r"google|gemini|one", it["title"], re.I) else "OpenAI"
-            lines.append("%d. [%s] %s" % (i, tag, it["title"]))
+    lines.append("■ 最近 %d 天新线索：%d 条（%s 至 %s）" % (SUMMARY_EVERY_DAYS, len(p_items), start_day, end_day))
+    if p_items:
+        for i, it in enumerate(p_items[:60], 1):
+            tag = "Google" if re.search(r"google|gemini|one", it.get("title", ""), re.I) else "OpenAI"
+            lines.append("%d. [%s] %s" % (i, tag, it.get("title", "")))
             lines.append("   来源：%s ｜ 发布：%s ｜ 首次发现：%s" % (
-                it["source"] or "未标注", it["pub"] or "未知", it["first_seen"]))
-            lines.append("   链接：%s" % it["link"])
+                it.get("source") or "未标注", it.get("pub") or "未知", it.get("first_seen") or "未知"))
+            lines.append("   链接：%s" % it.get("link", ""))
             lines.append("   提醒：只是线索，请点开核对是不是官方/官方合作方、是否要绑卡、有无地区限制。")
-        if len(new_items) > 60:
-            lines.append("   …还有 %d 条没列出（邮件只列前 60 条）。" % (len(new_items) - 60))
+        if len(p_items) > 60:
+            lines.append("   …还有 %d 条没列出（邮件只列前 60 条）。" % (len(p_items) - 60))
     else:
-        lines.append("   （没有。公开渠道今天没有搜到新的官方优惠线索。）")
+        lines.append("   （没有。这 %d 天公开渠道没有搜到新的官方优惠线索。）" % SUMMARY_EVERY_DAYS)
     lines.append("")
-    lines.append("■ 官方页面有变动：%d 个" % len(changed_pages))
-    if changed_pages:
-        for name, url in changed_pages:
-            lines.append("- %s → %s" % (name, url))
+    lines.append("■ 最近 %d 天官方页面有变动：%d 个" % (SUMMARY_EVERY_DAYS, len(p_pages)))
+    if p_pages:
+        for p in p_pages:
+            lines.append("- %s（%s 变动）→ %s" % (p.get("name", ""), p.get("changed_at", "时间未知"), p.get("url", "")))
         lines.append("  页面内容变了不代表一定出了新活动（可能只是改版/更新文案），请点开看一眼。")
     else:
-        lines.append("   （%d 个官方页面正文指纹都没变。）" % len(WATCH_PAGES))
+        lines.append("   （这 %d 天 %d 个官方页面正文指纹都没变。）" % (SUMMARY_EVERY_DAYS, len(WATCH_PAGES)))
     lines.append("")
-    lines.append("■ 本次检查")
-    lines.append("- 时间：%s（北京时间）" % stamp)
+    lines.append("■ 本次巡检（每天采集一次，每 %d 天汇总发一封）" % SUMMARY_EVERY_DAYS)
+    lines.append("- 本次巡检时间：%s（北京时间）；上次发汇总：%s" % (stamp, last_email_dt.strftime("%Y-%m-%d %H:%M")))
     lines.append("- 新闻检索词 %d 组，成功 %d 组（google %d / bing %d / yahoo %d），抓到条目 %d 条，命中「产品+优惠」%d 条" % (
         len(RSS_QUERIES), rss_ok, provider_ok.get("google", 0), provider_ok.get("bing", 0),
         provider_ok.get("yahoo", 0), rss_total, rss_hits))
     if rss_ok == 0:
-        lines.append("  ⚠ 三路新闻源今天都没抓到，可能都被网络拦了；详情见 run 日志里的 [抓取失败] 行。")
+        lines.append("  ⚠ 三路新闻源本次都没抓到，可能都被网络拦了；详情见 run 日志里的 [抓取失败] 行。")
     lines.append("- 官方页面 %d 个，成功读取 %d 个" % (len(WATCH_PAGES), pages_ok))
     lines.append("- 覆盖不到的：登录后才看到的定向优惠/邮箱推送、App 内弹窗、私密群消息")
     body = "\n".join(lines)
 
-    if new_items or changed_pages:
-        head = "新线索 %d 条 / 页面变动 %d 个" % (len(new_items), len(changed_pages))
+    if p_items or p_pages:
+        head = "新线索 %d 条 / 页面变动 %d 个" % (len(p_items), len(p_pages))
     else:
-        head = "今日无新变化"
-    subject = "【AI优惠雷达】%s %s" % (now.strftime("%m-%d"), head)
+        head = "近 %d 天无新变化" % SUMMARY_EVERY_DAYS
+    subject = "【AI优惠雷达】%s～%s 汇总：%s" % (last_email_dt.strftime("%m-%d"), now.strftime("%m-%d"), head)
     print("Subject:", subject)
     print(body)
 
     if os.environ.get("DRY_RUN") == "1":
-        print("[DRY_RUN] 不发信")
+        print("[DRY_RUN] 不发信（真实运行会发信并清空待汇总）")
         return
     try:
         ok = send_mail(subject, body)
@@ -360,6 +416,13 @@ def main():
     except Exception as e:
         print("[发信失败]", repr(e))
         raise
+    if ok:
+        state["last_email_at"] = now.strftime("%Y-%m-%dT%H:%M:%S+08:00")
+        state["pending"] = {"items": [], "pages": []}
+        save_state(state)
+        print("[汇总已发送] 待汇总已清空，下一封约 %d 天后。" % SUMMARY_EVERY_DAYS)
+    else:
+        print("[未发信] 没有配置 SMTP，待汇总保留，下次再试")
 
 
 if __name__ == "__main__":
