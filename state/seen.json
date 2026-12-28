@@ -80,6 +80,7 @@
   "1decdfb33535f502": "2026-12-19",
   "1e2db60fb2920a11": "2026-12-19",
   "1e4bba21d8ca684d": "2026-12-19",
+  "1e9efbe31466c01e": "2026-12-29",
   "1f9275bc9ecb7f16": "2026-12-19",
   "1fab7b2e37613389": "2026-12-28",
   "1fc22e205f201646": "2026-12-19",
@@ -201,6 +202,7 @@
   "52cf2ec9f2c5da6b": "2026-12-19",
   "52d96dfb44137887": "2026-12-27",
   "52f21c64702d7fd9": "2026-12-19",
+  "5301cf6ccc8be475": "2026-12-29",
   "53740b049caf567e": "2026-12-26",
   "540754af5141598c": "2026-12-19",
   "5485237d62755ef4": "2026-12-28",
@@ -294,6 +296,7 @@
   "7c60149ede27c7f8": "2026-12-23",
   "7cae354f128a8109": "2026-12-19",
   "7cfb529e1366c1f1": "2026-12-19",
+  "7d44b5ffd548fa8b": "2026-12-29",
   "7de3f3588bead15d": "2026-12-19",
   "7e053fbec495107f": "2026-12-19",
   "7e46179f23c0e27a": "2026-12-19",
@@ -429,6 +432,7 @@
   "a8a94b3cf327c9b3": "2026-12-22",
   "a98d3f9dec51eac2": "2026-12-20",
   "a9baebefe4939fda": "2026-12-19",
+  "a9c7c7b759ca186e": "2026-12-29",
   "aa11cda1fd8c1749": "2026-12-19",
   "aa7279b0a1ba8174": "2026-12-19",
   "aace8a9ce3985a63": "2026-12-19",
@@ -547,6 +551,7 @@
   "d365f120be4a5f7a": "2026-12-19",
   "d3adf8ce0bdc9a56": "2026-12-19",
   "d4106ab0d94fc797": "2026-12-19",
+  "d4bfe859dd3d34c8": "2026-12-29",
   "d52853c0471517de": "2026-12-19",
   "d5a0baf68a22bcaa": "2026-12-19",
   "d5be80dd0338ebc0": "2026-12-19",
@@ -577,6 +582,7 @@
   "dee4978cf46aced8": "2026-12-19",
   "df2cc35555996ddd": "2026-12-22",
   "df6b5cf0d64c37c8": "2026-12-22",
+  "dfb90285c62ea2a7": "2026-12-29",
   "dff56fd4b964ebca": "2026-12-19",
   "e0937e83f544acbb": "2026-12-19",
   "e0a9e06a058c7066": "2026-12-19",
@@ -665,29 +671,26 @@
  "last_email_at": "2026-12-28T22:04:01+08:00",
  "last_result": {
   "changed_pages": 1,
-  "new_items": 2,
+  "new_items": 1,
   "pages_ok": 6,
-  "pending_items": 2,
+  "pending_items": 3,
   "pending_pages": 1,
-  "provider_err": {
-   "bing": "返回的不是 RSS（可能被重定向或拦截）",
-   "google": "<HTTPError 429: 'Too Many Requests'>"
-  },
+  "provider_err": {},
   "provider_fail": {
-   "bing": 1,
-   "google": 1,
+   "bing": 0,
+   "google": 0,
    "yahoo": 0
   },
   "provider_ok": {
-   "bing": 1,
-   "google": 15,
+   "bing": 0,
+   "google": 16,
    "yahoo": 0
   },
-  "rss_hits": 581,
+  "rss_hits": 615,
   "rss_ok": 16,
-  "rss_total": 1302
+  "rss_total": 1396
  },
- "last_run": "2026-12-28T22:04:01+08:00",
+ "last_run": "2026-12-29T07:13:11+08:00",
  "pages": {
   "https://blog.google/products/gemini/": {
    "algo": 2,
@@ -715,8 +718,8 @@
   },
   "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026": {
    "algo": 2,
-   "changed_at": "2026-12-28 22:04",
-   "fp": "936b5c143aa721525b93",
+   "changed_at": "2026-12-29 07:13",
+   "fp": "977a51e59d1be2897a49",
    "name": "Google One 条款 · Career Certificates 2026"
   },
   "https://openai.com/news/": {
@@ -741,11 +744,18 @@
     "pub": "Sat, 26 Dec 2026 01:53:00 GMT",
     "source": "CNET Japan",
     "title": "ChatGPTとCodex、2日連続で利用枠リセットに--高速PC操作「Skydive」も年末年始に週1時間無料 - CNET Japan"
+   },
+   {
+    "first_seen": "2026-12-29 07:13",
+    "link": "https://news.google.com/rss/articles/CBMidEFVX3lxTE5WN2k2a2xwLXR4YkhQRkgwcUFKTVI5NU1DMjk2MGY5NDFKeFdOM1h5RFBoQ1g2Rl9XTUhDOFBWNUJsNE5aYVBZRGRCNjZuU1I0ZEpJVTRBT3NHam9Gb1A2eUZtU01vNThDeXBpa3N1V2hocmVh?oc=5",
+    "pub": "Mon, 28 Dec 2026 22:14:26 GMT",
+    "source": "Online Tech Tips",
+    "title": "ChatGPT Free vs Plus vs Pro in 2026: Which Plan Has Ads and What You Actually Get - Online Tech Tips"
    }
   ],
   "pages": [
    {
-    "changed_at": "2026-12-28 22:04",
+    "changed_at": "2026-12-29 07:13",
     "name": "Google One 条款 · Career Certificates 2026",
     "url": "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026"
    }
