@@ -81,6 +81,7 @@
   "1e2db60fb2920a11": "2026-12-19",
   "1e4bba21d8ca684d": "2026-12-19",
   "1f9275bc9ecb7f16": "2026-12-19",
+  "1fab7b2e37613389": "2026-12-28",
   "1fc22e205f201646": "2026-12-19",
   "1fc79dc8c683a0cf": "2026-12-19",
   "2018587e199a60d7": "2026-12-19",
@@ -202,6 +203,7 @@
   "52f21c64702d7fd9": "2026-12-19",
   "53740b049caf567e": "2026-12-26",
   "540754af5141598c": "2026-12-19",
+  "5485237d62755ef4": "2026-12-28",
   "550b9c58f701e341": "2026-12-19",
   "55725fe05ba97924": "2026-12-19",
   "560c504f7c59ee58": "2026-12-19",
@@ -216,6 +218,7 @@
   "5c4abb625f0b46ba": "2026-12-19",
   "5c7f9f24bcbd2549": "2026-12-19",
   "5d17f8b80c33a24c": "2026-12-19",
+  "5da014a5ae314fcd": "2026-12-28",
   "5e197dfec0d6d71d": "2026-12-19",
   "5e97d1f8857672dd": "2026-12-19",
   "5e9a7adae3a8a30f": "2026-12-19",
@@ -321,6 +324,7 @@
   "8624c4fd8dbb12ad": "2026-12-19",
   "8666033fdb4afce5": "2026-12-26",
   "869ee01d3485ea9d": "2026-12-19",
+  "86c057614527b00d": "2026-12-28",
   "8706caf967704436": "2026-12-19",
   "8706e7c1c1d1bd76": "2026-12-19",
   "875c2da82001e886": "2026-12-19",
@@ -502,6 +506,7 @@
   "c4d44b94628cb647": "2026-12-19",
   "c4d57e27ab08613a": "2026-12-19",
   "c4e9d568d45be9b3": "2026-12-22",
+  "c50b9c481b80edb7": "2026-12-28",
   "c5b562319f7fe6c8": "2026-12-19",
   "c68723f31e53a3f9": "2026-12-19",
   "c68f26e5532727c4": "2026-12-26",
@@ -600,6 +605,7 @@
   "ecfd6a38bc8287c6": "2026-12-19",
   "ed4f65b4b467c4ae": "2026-12-19",
   "ee2a5b60c0df597b": "2026-12-19",
+  "ee82d4030f25b1d1": "2026-12-28",
   "ef9b0c27f3fe2368": "2026-12-19",
   "efa56b2a123622e7": "2026-12-19",
   "efb32fdfb6428450": "2026-12-19",
@@ -611,6 +617,7 @@
   "f0e8701840ffacfe": "2026-12-19",
   "f12a2d8fe3cf87e7": "2026-12-19",
   "f1e51ca5d2b0e679": "2026-12-20",
+  "f22b08efc21774f9": "2026-12-28",
   "f26e77e296bce288": "2026-12-19",
   "f2bf2700cd574173": "2026-12-19",
   "f33165ddeedd9ae3": "2026-12-19",
@@ -655,26 +662,32 @@
   "ff8f4d02c1803429": "2026-12-19",
   "ffe046d0c919313b": "2026-12-22"
  },
+ "last_email_at": "2026-12-28T22:04:01+08:00",
  "last_result": {
   "changed_pages": 1,
-  "new_items": 1,
+  "new_items": 2,
   "pages_ok": 6,
-  "provider_err": {},
+  "pending_items": 2,
+  "pending_pages": 1,
+  "provider_err": {
+   "bing": "返回的不是 RSS（可能被重定向或拦截）",
+   "google": "<HTTPError 429: 'Too Many Requests'>"
+  },
   "provider_fail": {
-   "bing": 0,
-   "google": 0,
+   "bing": 1,
+   "google": 1,
    "yahoo": 0
   },
   "provider_ok": {
-   "bing": 0,
-   "google": 16,
+   "bing": 1,
+   "google": 15,
    "yahoo": 0
   },
-  "rss_hits": 606,
+  "rss_hits": 581,
   "rss_ok": 16,
-  "rss_total": 1402
+  "rss_total": 1302
  },
- "last_run": "2026-12-27T21:41:15+08:00",
+ "last_run": "2026-12-28T22:04:01+08:00",
  "pages": {
   "https://blog.google/products/gemini/": {
    "algo": 2,
@@ -702,8 +715,8 @@
   },
   "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026": {
    "algo": 2,
-   "changed_at": "2026-12-27 21:41",
-   "fp": "977a51e59d1be2897a49",
+   "changed_at": "2026-12-28 22:04",
+   "fp": "936b5c143aa721525b93",
    "name": "Google One 条款 · Career Certificates 2026"
   },
   "https://openai.com/news/": {
@@ -712,5 +725,30 @@
    "fp": "a49af2551d32d3a1321d",
    "name": "OpenAI 新闻"
   }
+ },
+ "pending": {
+  "items": [
+   {
+    "first_seen": "2026-12-28 22:04",
+    "link": "https://news.google.com/rss/articles/CBMicEFVX3lxTE1rWTFVWk1zNmxBUlpRMVlwNXNXTmgwbk9LcERCZWZXbDRDMl9BMU1tSE9HR1hQR3VDcG9zOEFJM1RDbjMyWDN0M2dFR0l1MUJ4bFBJSHR0U1dwY1RYM1JEcEJNeE5oVl96X0lrX3dra0U?oc=5",
+    "pub": "Sun, 27 Dec 2026 19:24:12 GMT",
+    "source": "fish4news.co.uk",
+    "title": "OpenAI Skydive Arrives on Windows With Free Christmas Trial for Eligible Subscribers - fish4news.co.uk"
+   },
+   {
+    "first_seen": "2026-12-28 22:04",
+    "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE90QVM2Zzc5M210ZWhicU1YeHZrQWVqazRoVnNUTExMY0FtYWgwWk5EZ25uOTROdUpZU2RmVG55SzA1clM4aEVkdldOOUVzMVRLT3c?oc=5",
+    "pub": "Sat, 26 Dec 2026 01:53:00 GMT",
+    "source": "CNET Japan",
+    "title": "ChatGPTとCodex、2日連続で利用枠リセットに--高速PC操作「Skydive」も年末年始に週1時間無料 - CNET Japan"
+   }
+  ],
+  "pages": [
+   {
+    "changed_at": "2026-12-28 22:04",
+    "name": "Google One 条款 · Career Certificates 2026",
+    "url": "https://one.google.com/offer/terms-and-conditions/google-career-certificates-2026"
+   }
+  ]
  }
 }
